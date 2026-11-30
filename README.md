@@ -264,7 +264,7 @@ allocation. Builds with C# 12.
 
 ## Tests
 
-The tests live in a separate repository, SharpLibm-tests: the test suites
+The tests live in a separate repository, [SharpLibm-tests](https://github.com/daniilvaino/SharpLibm-tests): the test suites
 they use come under many licences (MIT, BSD, Sun, GPL, LGPL), so they are kept
 apart from this MIT code. They run on an ordinary .NET 10 host and check,
 bit for bit, in round-to-nearest:

@@ -1,0 +1,159 @@
+name: build
+
+# Every push and pull request: the C library for Windows and Linux, the NuGet
+# package, and a smoke test of each. A tag v<version> (the version in
+# pack/SharpLibm.csproj) also publishes: a GitHub release with the C library
+# and the package on nuget.org (secret NUGET_API_KEY).
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  native:
+    name: native (${{ matrix.rid }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            lib: sharplibm.dll
+          - os: ubuntu-latest
+            rid: linux-x64
+            lib: sharplibm.so
+    runs-on: ${{ matrix.os }}
+    env:
+      PUBLISH: native/bin/Release/net8.0/${{ matrix.rid }}/publish
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      # NativeAOT finds MSVC's link.exe through vswhere.
+      - name: vswhere on PATH
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Add-Content $env:GITHUB_PATH "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+
+      - name: Publish
+        run: dotnet publish native -c Release
+
+      - name: Smoke test (P/Invoke)
+        shell: pwsh
+        run: ./native/smoke/smoke.ps1 "$env:PUBLISH/${{ matrix.lib }}"
+
+      - name: Smoke test (C, no imports)
+        if: runner.os == 'Linux'
+        run: |
+          if readelf -d "$PUBLISH/sharplibm.so" | grep NEEDED; then
+            echo "sharplibm.so must not depend on any library"; exit 1
+          fi
+          cc -fno-builtin -o smoke native/smoke/smoke.c -I"$PUBLISH" "$PUBLISH/sharplibm.so"
+          LD_LIBRARY_PATH="$PUBLISH" ./smoke
+
+      - name: Stage
+        shell: bash
+        run: |
+          mkdir -p out
+          cp "$PUBLISH/${{ matrix.lib }}" "$PUBLISH/sharplibm.h" LICENSE THIRD-PARTY-NOTICES.md out/
+          # MSVC links against the import library.
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp native/bin/Release/net8.0/${{ matrix.rid }}/native/sharplibm.lib out/
+          fi
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: sharplibm-${{ matrix.rid }}
+          path: out/
+          if-no-files-found: error
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Pack
+        run: dotnet pack pack -c Release -o artifacts
+
+      - name: Smoke test
+        run: |
+          dotnet run --project pack/smoke -c Release
+          dotnet run --project pack/smoke -c Release -p:SharpLibmExports=true
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: nuget
+          path: artifacts/*.nupkg
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [native, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Version matches the tag, API key set
+        id: version
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then
+            echo "::error::secret NUGET_API_KEY is not set"; exit 1
+          fi
+          version=$(dotnet msbuild pack -getProperty:Version)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME, but pack/SharpLibm.csproj has $version"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v5
+        with:
+          path: dl
+
+      - name: Archives
+        run: |
+          v=${{ steps.version.outputs.version }}
+          mkdir release
+          (cd dl/sharplibm-win-x64 && zip -9 "../../release/sharplibm-$v-win-x64.zip" *)
+          tar -C dl/sharplibm-linux-x64 -czf "release/sharplibm-$v-linux-x64.tar.gz" .
+          cp dl/nuget/*.nupkg release/
+          ls -l release
+
+      - name: nuget.org
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          dotnet nuget push release/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/* --title "SharpLibm ${{ steps.version.outputs.version }}" --generate-notes

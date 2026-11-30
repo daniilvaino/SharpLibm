@@ -5,7 +5,7 @@ rest, with C names, C signatures and C99/C23 semantics. Written to compile
 under NativeAOT with `NoStdLib` — no CoreLib math, no native libm, no static
 constructors, no heap — and usable from any other .NET host as well.
 
-Status: early.
+Status: early (0.1.0).
 
 - Exact operations (rounding to integral values, `fmod`/`remainder`/`remquo`,
   `frexp`/`ldexp`/`scalbn`/`ilogb`/`logb`/`nextafter`, `copysign`/`fabs`/`fdim`/
@@ -173,14 +173,23 @@ with MSVC and 80-bit with gcc and mingw, so no one ABI fits; use nextafter.
 
 ## Using it
 
-Import `SharpLibm.props` into the consuming project; the sources compile
-into that assembly (in a NativeAOT `NoStdLib` image the application is its own
-system module, so a separate compiled assembly would have no CoreLib to bind
-against).
+The sources compile into the consuming assembly (in a NativeAOT `NoStdLib`
+image the application is its own system module, so a separate compiled
+assembly would have no CoreLib to bind against). Either reference the NuGet
+package — a source package, no DLL in it; it imports `SharpLibm.props` for
+you:
+
+```xml
+<PackageReference Include="SharpLibm" Version="0.1.0" />
+```
+
+or import `SharpLibm.props` from a checkout:
 
 ```xml
 <Import Project="path/to/SharpLibm/SharpLibm.props" />
 ```
+
+C# 12 or later (the default from `net8.0`).
 
 Then call `SharpLibm.Libm.fmod(x, y)` and so on.
 
@@ -222,6 +231,10 @@ The three ways it is used:
   `.so` on Linux (the system's clang, as the .NET SDK uses it). Next to it
   goes `sharplibm.h`, generated from the same `[RuntimeExport]`s as the
   export table, so the two always agree; it compiles alongside `<math.h>`.
+  Built ones are attached to each
+  [release](https://github.com/daniilvaino/SharpLibm/releases): the DLL with
+  its import library `sharplibm.lib` (win-x64), the `.so` (linux-x64), and
+  the header.
 
   C ABI details. C's `long` is 32 bits on Windows and 64 on Linux: `lrint`,
   `lround`, `lrintf`, `lroundf`, `scalbln`, `scalblnf` are exported at the

@@ -1,0 +1,9 @@
+<Project>
+  <!-- NuGet imports the .props before the project's own properties, so
+       SharpLibmExports / SharpLibmNoExceptions set in the .csproj are not yet
+       visible there; the defines they select are added here, after it. -->
+  <PropertyGroup>
+    <DefineConstants Condition="'$(SharpLibmExports)' == 'true' AND !$(DefineConstants.Contains('SHARPLIBM_EXPORTS'))">$(DefineConstants);SHARPLIBM_EXPORTS</DefineConstants>
+    <DefineConstants Condition="'$(SharpLibmNoExceptions)' == 'true' AND !$(DefineConstants.Contains('SHARPLIBM_NO_EXCEPTIONS'))">$(DefineConstants);SHARPLIBM_NO_EXCEPTIONS</DefineConstants>
+  </PropertyGroup>
+</Project>

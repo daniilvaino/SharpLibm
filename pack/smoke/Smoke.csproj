@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Checks the SharpLibm package as a consumer sees it: restores it from
+       artifacts/ (dotnet pack pack -c Release -o artifacts) into a private
+       packages folder and calls into it. From SharpLibm's root:
+
+         dotnet run (project pack/smoke) -c Release [-p:SharpLibmExports=true]
+
+       The exit code is the result. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <SharpLibmPackageVersion Condition="'$(SharpLibmPackageVersion)' == ''">0.1.0</SharpLibmPackageVersion>
+    <RestoreAdditionalProjectSources>$(MSBuildThisFileDirectory)..\..\artifacts</RestoreAdditionalProjectSources>
+    <RestorePackagesPath>$(MSBuildThisFileDirectory)obj\packages</RestorePackagesPath>
+    <!-- With the exports on, an ordinary CoreLib has no RuntimeExportAttribute. -->
+    <SharpLibmDefineRuntimeExport Condition="'$(SharpLibmExports)' == 'true'">true</SharpLibmDefineRuntimeExport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SharpLibm" Version="[$(SharpLibmPackageVersion)]" />
+  </ItemGroup>
+
+</Project>

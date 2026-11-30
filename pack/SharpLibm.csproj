@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Packs SharpLibm as a source package: the sources and SharpLibm.props,
+       and build/SharpLibm.props + .targets that NuGet imports into the
+       consuming project. Nothing is compiled here; the sources compile into
+       the consumer, as with a direct import of SharpLibm.props.
+
+         dotnet pack pack -c Release -o artifacts
+
+       The version is set here, once; a release tag is v$(Version). -->
+
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <!-- Compile-in sources must not flow to the consumer's consumers: each
+         assembly that wants SharpLibm references the package itself. -->
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <!-- NU5128: no lib/ or ref/, CS2008: no sources — by design, there is
+         no assembly. -->
+    <NoWarn>$(NoWarn);NU5128;CS2008</NoWarn>
+
+    <PackageId>SharpLibm</PackageId>
+    <Authors>daniilvaino</Authors>
+    <Description>The C math library (libm) in C#, compiled into your assembly as source: sin, pow, fmod, floorf and the rest with C names and C99/C23 semantics. Transcendental functions correctly rounded (CORE-MATH). Builds under NativeAOT NoStdLib: no CoreLib math, no static constructors, no heap.</Description>
+    <PackageTags>libm;math;core-math;correctly-rounded;nativeaot;nostdlib;source</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/daniilvaino/SharpLibm</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/daniilvaino/SharpLibm</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="build\SharpLibm.props;build\SharpLibm.targets" Pack="true" PackagePath="build\" />
+    <None Include="..\SharpLibm.props" Pack="true" PackagePath="" />
+    <None Include="..\src\SharpLibm\**\*" Pack="true" PackagePath="src\SharpLibm\" />
+    <None Include="..\README.md;..\LICENSE;..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+</Project>

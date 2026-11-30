@@ -1,0 +1,5 @@
+<Project>
+  <!-- NuGet imports this into a project that references the SharpLibm
+       package: the package's SharpLibm.props, as a direct import would. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\SharpLibm.props" />
+</Project>
